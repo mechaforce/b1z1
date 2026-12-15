@@ -4,6 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Skeleton Showdown 💀</title>
+  <meta name="theme-color" content="#07040c" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Rubik:wght@400;700&display=swap" rel="stylesheet" />
@@ -23,15 +26,22 @@
   <div id="legend" class="hidden"></div>
 
   <div id="controls" class="hidden">
-    <button id="btnVideo" title="Hide / show the camera image">👻 Hide me</button>
-    <button id="btnMute" title="Mute">🔊</button>
-    <button id="btnMenu" title="Back to menu">☰ Menu</button>
+    <button id="btnFull" title="Full screen (F)">⛶ Full screen</button>
+    <button id="btnVideo" title="Hide / show the camera image (H)">🙈 Hide me</button>
+    <button id="btnMute" title="Sound on / off (M)">🔊 Sound on</button>
+    <button id="btnMenu" title="Back to menu (Esc)">☰ Menu</button>
   </div>
 
   <div id="menu" class="overlay">
     <div class="panel">
-      <h1>Skeleton<br />Showdown</h1>
+      <h1 id="title">Skeleton<br />Showdown</h1>
       <p class="sub" id="menuSub">Two players. One webcam. Zero skin.</p>
+      <div class="pickLabel">1. Pick your crew</div>
+      <div class="themes">
+        <button class="theme on" data-theme="skeleton"><span class="ico">💀</span>Skeletons</button>
+        <button class="theme" data-theme="elves"><span class="ico">🧝</span>Elves</button>
+      </div>
+      <div class="pickLabel">2. Pick a game</div>
       <div class="buttons">
         <button class="big" data-mode="boneoff">💀 Bone-Off <small>first to 5 wins</small></button>
         <button class="big" data-mode="free">🦴 Free Play <small>just goof around</small></button>
@@ -42,6 +52,7 @@
         <li>Stand 2–3&nbsp;m back so your <b>whole body</b> is in frame.</li>
         <li><b class="c1">Player 1</b> on the left, <b class="c2">Player 2</b> on the right.</li>
         <li>Hold a pose for a moment to set it off. Turn your sound up!</li>
+        <li class="keys">Starts full screen. Keys: <kbd>F</kbd> full screen · <kbd>M</kbd> sound · <kbd>H</kbd> hide camera · <kbd>Esc</kbd> menu</li>
       </ul>
       <div id="status"></div>
     </div>

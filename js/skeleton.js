@@ -56,7 +56,7 @@ export function drawMiniBone(ctx, x, y, len, rot, color = BONE) {
   ctx.restore();
 }
 
-function headGeom(P, s) {
+export function headGeom(P, s) {
   const le = P[7], re = P[8], n = P[0];
   const w = Math.max(dist(le, re) * 1.05, s * 0.42);
   let ang = Math.atan2(re.y - le.y, re.x - le.x);
@@ -191,13 +191,13 @@ export function drawSkeleton(ctx, P, o) {
   if (pR >= 0) drawSpring(ctx, sh, { x: skullBase.x + skOff.x, y: skullBase.y + skOff.y }, s * 0.12, '#c9c9d6');
 
   const outline = Math.max(2.5, s * 0.02);
+  // The coloured glow is added once for the whole figure by the caller.
   const passes = [{ pad: outline, color: INK, glow: true }, { pad: 0, color: BONE }];
   for (const pass of passes) {
     const pad = pass.pad;
     ctx.save();
     ctx.fillStyle = ctx.strokeStyle = pass.color;
     ctx.lineCap = 'round';
-    if (pass.glow) { ctx.shadowColor = o.color; ctx.shadowBlur = s * 0.3; }
 
     // Spine
     for (let i = 0; i <= 9; i++) dot(ctx, lerp(sh, hip, i / 9), s * 0.05 + pad);

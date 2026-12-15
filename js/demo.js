@@ -1,7 +1,6 @@
 // Fake "players" that strike the poses, so the game can be tried without a
 // camera. They produce the same 33-landmark layout MediaPipe does.
 
-import { POSES } from './poses.js';
 
 // Arm positions for the player's LEFT arm (screen-left), in shoulder-width
 // units with the hips at (0,0). The right arm mirrors it.
@@ -11,7 +10,12 @@ const ARMS = {
   tbone:    [[-1.05, -1.15], [-1.6, -1.15]],
   scratch:  [[-0.95, -1.65], [-0.22, -1.9]],
   flamingo: [[-0.95, -0.9],  [-1.3, -0.7]],
+  topper:   [[-0.55, -1.85], [-0.08, -2.4]],
+  angel:    [[-1.0, -1.55],  [-1.5, -2.0]],
+  reindeer: [[-0.95, -1.65], [-0.3, -1.95]],
+  hohoho:   [[-0.75, -0.75], [-0.2, -0.45]],
 };
+ARMS.kick = ARMS.flamingo;
 
 function setArm(P, side, el, wr) {
   const I = side === 'L' ? [13, 15, 17, 19, 21] : [14, 16, 18, 20, 22];
@@ -44,14 +48,13 @@ export function buildPose(name) {
     setArm(P, 'L', el, wr);
     setArm(P, 'R', [-el[0], el[1]], [-wr[0], wr[1]]);
   }
-  if (name === 'flamingo') {
+  if (name === 'flamingo' || name === 'kick') {
     P[25] = [-0.4, 0.3]; P[27] = [-0.15, 0.95]; P[29] = [-0.17, 1.02]; P[31] = [-0.02, 1.0];
   }
   return P;
 }
 
 const ease = t => 1 - Math.pow(1 - t, 3);
-const IDS = POSES.map(p => p.id);
 
 export class DemoBot {
   constructor(i) {
@@ -61,12 +64,12 @@ export class DemoBot {
     this.seg = { name: 'neutral', start: 0, dur: 0.8 + i * 0.9 };
   }
 
-  landmarks(now, W, H, target) {
+  landmarks(now, W, H, target, ids) {
     if (now - this.seg.start > this.seg.dur) {
       this.from = this.cur;
       let name, dur;
       if (this.seg.name === 'neutral') {
-        name = target && Math.random() < 0.4 ? target : IDS[Math.floor(Math.random() * IDS.length)];
+        name = target && Math.random() < 0.4 ? target : ids[Math.floor(Math.random() * ids.length)];
         dur = 1.3;
       } else {
         name = 'neutral'; dur = 0.7 + Math.random() * 1.3;

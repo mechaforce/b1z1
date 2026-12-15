@@ -139,3 +139,64 @@ export function fanfare() {
   for (const f of [294, 349, 440, 587]) osc({ type: 'square', f, t: 1.0, d: 1.4, v: 0.05, a: 0.05, lp: 1800 });
   crash(1.0);
 }
+
+// --- Christmas sounds (elf theme) -------------------------------------------
+function bell(t, v = 0.1) {
+  for (const f of [2600, 3950, 5300]) osc({ f: f * (0.97 + Math.random() * 0.06), t, d: 0.22, v: v / 2 });
+  noise({ t, d: 0.05, v, f: 7500, q: 2 });
+}
+
+export function sleighBells(t0 = 0, dur = 1, step = 0.11) {
+  for (let t = 0; t < dur; t += step) bell(t0 + t + Math.random() * 0.02, 0.08 + Math.random() * 0.05);
+}
+
+// A bell-like note: a sine plus a quiet inharmonic partial.
+function chime(f, t, d = 0.5, v = 0.2) {
+  osc({ f, t, d, v });
+  osc({ f: f * 2.76, t, d: d * 0.4, v: v * 0.25 });
+  osc({ f: f * 5.4, t, d: d * 0.2, v: v * 0.1 });
+}
+
+export function magicChime() {            // Tree Topper
+  [1047, 1175, 1319, 1568, 1760, 2093, 2349, 2637].forEach((f, i) => chime(f, i * 0.05, 0.6, 0.12));
+  chime(2093, 0.5, 1.2, 0.18); chime(2637, 0.5, 1.2, 0.12);
+  sleighBells(0.4, 0.6, 0.07);
+}
+
+export function choir() {                 // Snow Angel
+  for (const f of [523, 659, 784, 1047]) {
+    osc({ type: 'triangle', f, d: 1.8, v: 0.07, a: 0.35, vib: 4, vibRate: 5, lp: 2500 });
+    osc({ f: f / 2, d: 1.8, v: 0.05, a: 0.35, vib: 3, vibRate: 5 });
+  }
+  [1568, 2093, 2637].forEach((f, i) => chime(f, 0.2 + i * 0.25, 0.8, 0.08));
+}
+
+export function hohoho() {                // Ho Ho Ho
+  [0, 0.3, 0.6].forEach((t, i) => {
+    const f = 150 - i * 12;
+    osc({ type: 'sawtooth', f, to: f * 0.75, t, d: 0.25, v: 0.2, a: 0.02, lp: 650 });
+    osc({ f, to: f * 0.75, t, d: 0.25, v: 0.22, a: 0.02 });
+  });
+  sleighBells(0.95, 0.7, 0.1);
+}
+
+export function boop() {                  // Reindeer: nose boop + galloping bells
+  osc({ f: 500, to: 1300, d: 0.16, v: 0.3 });
+  osc({ f: 1300, to: 650, t: 0.16, d: 0.2, v: 0.25 });
+  for (let i = 0; i < 4; i++) for (const o2 of [0, 0.09, 0.18]) bell(0.4 + i * 0.32 + o2, 0.1);
+}
+
+// First line of "Jingle Bells" (1857, public domain) on bells.
+export function jingleTune(t0 = 0) {      // Jingle Kick
+  const E = 1319, G = 1568, C = 1047, D = 1175, q = 0.15;
+  const tune = [[E, 1], [E, 1], [E, 2], [E, 1], [E, 1], [E, 2], [E, 1], [G, 1], [C, 1.5], [D, 0.5], [E, 3]];
+  let t = t0;
+  for (const [f, len] of tune) { chime(f, t, Math.max(0.3, len * q * 1.5), 0.17); t += len * q; }
+  sleighBells(t0, t - t0, q);
+}
+
+export function elfFanfare() {
+  jingleTune(0);
+  for (const f of [523, 659, 784]) osc({ type: 'triangle', f, t: 2.0, d: 1.4, v: 0.07, a: 0.05, lp: 2500 });
+  sleighBells(2.0, 1.2, 0.07);
+}
