@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Skeleton Showdown 💀</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Creepster&family=Rubik:wght@400;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💀</text></svg>" />
+</head>
+<body>
+  <video id="video" playsinline muted></video>
+  <canvas id="stage"></canvas>
+
+  <div id="hud" class="hidden">
+    <div class="score p1" id="score1"><span class="label">PLAYER 1</span><span class="num" id="s1">0</span></div>
+    <div id="banner"></div>
+    <div class="score p2" id="score2"><span class="label">PLAYER 2</span><span class="num" id="s2">0</span></div>
+  </div>
+
+  <div id="legend" class="hidden"></div>
+
+  <div id="controls" class="hidden">
+    <button id="btnVideo" title="Hide / show the camera image">👻 Hide me</button>
+    <button id="btnMute" title="Mute">🔊</button>
+    <button id="btnMenu" title="Back to menu">☰ Menu</button>
+  </div>
+
+  <div id="menu" class="overlay">
+    <div class="panel">
+      <h1>Skeleton<br />Showdown</h1>
+      <p class="sub" id="menuSub">Two players. One webcam. Zero skin.</p>
+      <div class="buttons">
+        <button class="big" data-mode="boneoff">💀 Bone-Off <small>first to 5 wins</small></button>
+        <button class="big" data-mode="free">🦴 Free Play <small>just goof around</small></button>
+        <button class="big ghost" data-mode="demo">👻 Watch Demo <small>no camera needed</small></button>
+      </div>
+      <div id="poseList"></div>
+      <ul class="tips">
+        <li>Stand 2–3&nbsp;m back so your <b>whole body</b> is in frame.</li>
+        <li><b class="c1">Player 1</b> on the left, <b class="c2">Player 2</b> on the right.</li>
+        <li>Hold a pose for a moment to set it off. Turn your sound up!</li>
+      </ul>
+      <div id="status"></div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
