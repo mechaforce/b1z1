@@ -1,7 +1,12 @@
-import { THEMES, POSE_BY_ID } from './poses.js';
+import { THEMES, POSE_BY_ID, FX_DURATION, ShakeDetector } from './poses.js';
 import { drawSkeleton, anchors } from './skeleton.js';
 import { drawElf, ELF_PALETTES } from './elf.js';
-import { FX, drawFlake } from './effects.js';
+import { drawHero } from './hero.js';
+import { drawBunny } from './bunny.js';
+import { drawLeprechaun } from './leprechaun.js';
+import { BOOTY_STYLE, shakeAmount, wiggle, drawBooty } from './booty.js';
+import { drawBackground } from './backgrounds.js';
+import { FX } from './effects.js';
 import * as sfx from './audio.js';
 import { DemoBot, buildPose } from './demo.js';
 
@@ -27,8 +32,9 @@ const bots = [new DemoBot(0), new DemoBot(1)];
 const players = [0, 1].map(i => ({
   i, label: `P${i + 1}`, name: `PLAYER ${i + 1}`, color: '#fff',
   L: null, lastSeen: -9, pose: null, poseSince: 0, fired: false, side: 'L',
-  cooldown: {}, fx: {}, score: 0,
+  cooldown: {}, fx: {}, score: 0, shake: new ShakeDetector(),
 }));
+const RENDER = { skeleton: drawSkeleton, elves: drawElf, hero: drawHero, easter: drawBunny, paddy: drawLeprechaun };
 
 const game = { mode: 'menu', source: 'camera', phase: 'idle', phaseStart: 0, target: null, lastTarget: null, count: 0, winner: null, lastWinFx: 0 };
 let theme = THEMES.skeleton;
@@ -46,24 +52,26 @@ resize();
 
 // A little stick figure showing the pose, drawn from the same body shape the
 // demo players use (so it's exactly what the pose detector is looking for).
-function poseIcon(id) {
-  const P = buildPose(id);
+function poseIcon(shape) {
+  const P = buildPose(shape);
   const pt = i => `${P[i][0].toFixed(2)},${P[i][1].toFixed(2)}`;
   const midPt = (a, b) => `${((P[a][0] + P[b][0]) / 2).toFixed(2)},${((P[a][1] + P[b][1]) / 2).toFixed(2)}`;
   const lines = [[11, 13, 15], [12, 14, 16], [23, 25, 27, 31], [24, 26, 28, 32], [11, 12], [23, 24]]
     .map(ch => `<polyline points="${ch.map(pt).join(' ')}"/>`).join('');
-  return `<svg class="fig" viewBox="-2 -2.75 4 4.8" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round">${lines}<polyline points="${midPt(11, 12)} ${midPt(23, 24)}"/></g><circle cx="${P[0][0]}" cy="${P[0][1] - 0.05}" r="0.3" fill="currentColor"/></svg>`;
+  return `<svg class="fig" viewBox="-2 -2.75 4 4.8" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round">${lines}<polyline points="${midPt(11, 12)} ${midPt(23, 24)}"/>${shape === 'shake' ? '<path stroke-width="0.11" d="M-0.75 -0.3 q-0.3 0.3 0 0.6 M-1.05 -0.4 q-0.35 0.4 0 0.8 M0.75 -0.3 q0.3 0.3 0 0.6 M1.05 -0.4 q0.35 0.4 0 0.8"/>' : ''}</g><circle cx="${P[0][0]}" cy="${P[0][1] - 0.05}" r="0.3" fill="currentColor"/></svg>`;
 }
 
 function card(p) {
-  return `<div class="card" data-pose="${p.id}">${poseIcon(p.id)}<div class="txt"><div class="nm"><span class="emo">${p.emoji}</span> ${p.name}</div><div class="ht">${p.hint}</div></div></div>`;
+  return `<div class="card" data-pose="${p.id}">${poseIcon(p.shape)}<div class="txt"><div class="nm"><span class="emo">${p.emoji}</span> ${p.name}</div><div class="ht">${p.hint}</div></div></div>`;
 }
 
 function applyTheme(id) {
   theme = THEMES[id] || THEMES.skeleton;
   try { localStorage.setItem('theme', theme.id); } catch { /* private mode */ }
-  document.body.classList.toggle('elves', theme.id === 'elves');
-  document.title = theme.id === 'elves' ? 'Elf Off! 🎄' : 'Skeleton Showdown 💀';
+  document.body.dataset.theme = theme.id;
+  document.body.style.setProperty('--p1', theme.colors[0]);
+  document.body.style.setProperty('--p2', theme.colors[1]);
+  document.title = `${theme.title.replace(/<br>/g, ' ')} ${theme.icon}`;
   $('title').innerHTML = theme.title;
   if (game.mode === 'menu' && !game.winner) $('menuSub').textContent = theme.sub;
   document.querySelectorAll('.theme').forEach(b => b.classList.toggle('on', b.dataset.theme === theme.id));
@@ -72,8 +80,12 @@ function applyTheme(id) {
   document.querySelector('[data-mode="demo"]').innerHTML = `${theme.demoIcon} Watch Demo <small>no camera needed</small>`;
   $('legend').innerHTML = theme.poses.map(card).join('');
   $('poseList').innerHTML = theme.poses.map(card).join('');
-  players.forEach(p => { p.color = theme.colors[p.i]; p.fx = {}; });
+  players.forEach(p => { p.color = theme.colors[p.i]; p.fx = {}; p.shake.reset(); });
 }
+
+// One button per theme on the start screen.
+$('themes').innerHTML = Object.values(THEMES).map(t =>
+  `<button class="theme" data-theme="${t.id}"><span class="ico">${t.icon}</span><span>${t.label}${t.tag ? `<small>${t.tag}</small>` : ''}</span></button>`).join('');
 
 function flashCard(id, playerIdx) {
   const el = document.querySelector(`#legend .card[data-pose="${id}"]`);
@@ -171,14 +183,18 @@ function assignPlayers(sets, now) {
   players.forEach((p, i) => {
     const it = slots[i];
     if (it) { p.L = smooth(p.L, it.L, now - p.lastSeen < 0.3); p.lastSeen = now; }
-    else if (now - p.lastSeen > 0.4) { p.L = null; p.pose = null; }
+    else if (now - p.lastSeen > 0.4) { p.L = null; p.pose = null; p.shake.reset(); }
   });
 }
 
 function updatePose(p, now) {
   if (!p.L || now - p.lastSeen > 0.05) return;
-  const det = theme.detect(p.L);
+  // A booty shake (hips swinging over time) beats any still pose.
+  const shaking = p.shake.update(p.L, now);
+  const det = shaking ? { id: theme.shakeId } : theme.detect(p.L);
   const id = det ? det.id : null;
+  // Keep the booty effect going for as long as they keep shaking.
+  if (shaking && p.fired && p.pose === id && p.fx[id] != null) p.fx[id] = Math.max(p.fx[id], now - FX_DURATION[id] * 0.5);
   if (id !== p.pose) { p.pose = id; p.poseSince = now; p.fired = false; p.pendingSide = det?.side; }
   if (id && !p.fired && now - p.poseSince > HOLD_TIME && now - (p.cooldown[id] ?? -99) > COOLDOWN) {
     p.fired = true;
@@ -212,6 +228,75 @@ const EFFECTS = {
     fx.gifts(k.x, k.y, 8, { speed: 1000, size: A.s * 0.32 });
     fx.sparkles(k.x, k.y, 12, '#ffd23f', 500, A.s * 0.2);
   },
+  // Superheroes
+  power: (p, A) => { sfx.heroFanfare(); fx.sparkles(A.chest.x, A.chest.y, 20, '#ffe680', 800, A.s * 0.25); },
+  fly: (p, A) => { sfx.whoosh(); fx.sparkles(A.hip.x, p.L[27].y, 14, '#ffffff', 600, A.s * 0.2); },
+  laser: (p, A) => { sfx.laser(); fx.sparkles(A.head.x, A.head.y, 14, '#ff3b3b', 700, A.s * 0.2); },
+  flex: (p, A) => { sfx.powerUp(); fx.sparkles(A.chest.x, A.chest.y - A.s * 0.5, 22, '#ffe14d', 900, A.s * 0.28); },
+  punch: (p, A) => {
+    sfx.punch();
+    const L = p.L, w = Math.hypot(L[15].x - L[11].x, L[15].y - L[11].y) > Math.hypot(L[16].x - L[12].x, L[16].y - L[12].y) ? L[15] : L[16];
+    fx.comic(w.x, w.y, pick(['POW!', 'BAM!', 'WHAM!', 'KAPOW!']), Math.max(60, A.s * 0.6));
+    fx.sparkles(w.x, w.y, 12, '#ffe14d', 700, A.s * 0.2);
+  },
+  // Easter bunnies
+  ears: (p, A) => { sfx.boing(); fx.toss('bean', A.head.x, A.head.y - A.s * 0.6, 8, { speed: 700, size: A.s * 0.2 }); },
+  basket: (p, A) => {
+    sfx.popPop();
+    const c = { x: (p.L[15].x + p.L[16].x) / 2, y: (p.L[15].y + p.L[16].y) / 2 };
+    fx.toss('egg', c.x, c.y, 6, { speed: 1000, size: A.s * 0.4 });
+  },
+  carrot: (p, A) => { sfx.crunch(); fx.sparkles(A.head.x, A.head.y + A.s * 0.2, 16, '#ff8c1a', 400, A.s * 0.16); },
+  chick: (p, A) => { sfx.peep(); fx.toss('chick', A.chest.x, A.chest.y, 5, { speed: 800, size: A.s * 0.35 }); fx.sparkles(A.chest.x, A.chest.y, 10, '#fff2a8', 500, A.s * 0.2); },
+  egg: (p, A) => {
+    sfx.eggCrack();
+    setTimeout(() => {         // hatch: chicks and jelly beans pop out
+      if (!p.L) return;
+      const B = anchors(p.L);
+      fx.toss('chick', B.chest.x, B.chest.y, 4, { speed: 900, size: B.s * 0.35 });
+      fx.toss('bean', B.chest.x, B.chest.y, 10, { speed: 900, size: B.s * 0.2 });
+    }, FX_DURATION.egg * 0.55 * 1000);
+  },
+  // Leprechauns
+  jig: (p, A) => {
+    sfx.jigTune();
+    for (const i of [27, 28]) fx.toss('clover', p.L[i].x, p.L[i].y, 3, { speed: 700, size: A.s * 0.35 });
+    fx.notes(A.chest.x, A.chest.y, 8, '#3fd16b', A.s * 0.3);
+  },
+  rainbow: (p, A) => {
+    sfx.harp();
+    setTimeout(() => {         // gold spills out of the pot
+      if (!p.L) return;
+      const B = anchors(p.L), sh = { x: (p.L[11].x + p.L[12].x) / 2, y: (p.L[11].y + p.L[12].y) / 2 };
+      sfx.coinJingle();
+      fx.toss('coin', sh.x + B.s * 1.75, sh.y, 10, { speed: 900, size: B.s * 0.3 });
+    }, 800);
+  },
+  shamrock: (p, A) => { sfx.luckySparkle(); fx.toss('clover', A.chest.x, A.chest.y, 14, { spread: 3, speed: 1100, size: A.s * 0.4 }); fx.sparkles(A.chest.x, A.chest.y, 14, '#ffd23f', 700, A.s * 0.2); },
+  coins: (p, A) => {
+    sfx.coinJingle();
+    const w = p.L[15].y < p.L[16].y ? p.L[15] : p.L[16];
+    fx.toss('coin', w.x, w.y, 16, { spread: 1.6, speed: 1000, size: A.s * 0.3 });
+  },
+  hattip: (p, A) => {
+    sfx.hatPop();
+    setTimeout(() => { if (p.L) { const B = anchors(p.L); fx.toss('coin', B.head.x, B.head.y - B.s * 0.8, 10, { spread: 2.4, speed: 600, size: B.s * 0.28 }); } }, 400);
+  },
+  // Booty shakes (one per theme)
+  boneshake: (p, A) => { sfx.booty('skeleton'); fx.bones(A.hip.x, A.hip.y, 10, { speed: 800, size: A.s * 0.3 }); },
+  jiggle: (p, A) => { sfx.booty('elves'); fx.gifts(A.hip.x, A.hip.y, 4, { speed: 800, size: A.s * 0.3 }); fx.flakes(A.hip.x, A.hip.y, 14, 700, A.s * 0.25); },
+  supershake: (p, A) => { sfx.booty('hero'); fx.comic(A.hip.x + A.s * 1.4, A.hip.y - A.s * 0.4, pick(['WIGGLE!', 'SHAKE!', 'BOOM!']), Math.max(55, A.s * 0.5)); },
+  tailshake: (p, A) => { sfx.booty('easter'); fx.toss('bean', A.hip.x, A.hip.y, 12, { speed: 800, size: A.s * 0.2 }); },
+  luckywiggle: (p, A) => { sfx.booty('paddy'); fx.toss('coin', A.hip.x, A.hip.y, 8, { speed: 800, size: A.s * 0.28 }); fx.toss('clover', A.hip.x, A.hip.y, 5, { speed: 800, size: A.s * 0.32 }); },
+};
+
+// Victory confetti per theme.
+const CONFETTI = {
+  skeleton: () => fx.bones(Math.random() * W, -20, 4, { dir: Math.PI / 2, spread: 1, speed: 300, size: 36 }),
+  elves: () => fx.gifts(Math.random() * W, -20, 3, { dir: Math.PI / 2, spread: 1, speed: 300, size: 44 }),
+  hero: () => fx.comic(W * (0.15 + Math.random() * 0.7), H * (0.2 + Math.random() * 0.5), pick(['POW!', 'ZAP!', 'BAM!', 'WOW!']), Math.min(120, W * 0.06)),
+  easter: () => fx.toss('egg', Math.random() * W, -20, 3, { dir: Math.PI / 2, spread: 1, speed: 300, size: 44 }),
+  paddy: () => fx.toss('coin', Math.random() * W, -20, 6, { dir: Math.PI / 2, spread: 1, speed: 300, size: 34 }),
 };
 
 function trigger(p, id, now, side) {
@@ -281,7 +366,7 @@ function scorePoint(p, now) {
   sfx.point();
   if (p.score >= WIN_SCORE) {
     game.winner = p.i;
-    if (theme.id === 'elves') sfx.elfFanfare(); else sfx.fanfare();
+    ({ elves: sfx.elfFanfare, hero: sfx.heroFanfare, paddy: sfx.jigTune, easter: sfx.popPop }[theme.id] || sfx.fanfare)();
     fx.text(W / 2, H * 0.4, `${p.name} WINS!`, { color: p.color, size: Math.min(140, W * 0.09), life: 3 });
     setPhase('win', now);
   } else {
@@ -315,8 +400,7 @@ function updateGame(now) {
     const w = players[game.winner];
     if (now - game.lastWinFx > 0.6 && el < 5) {
       game.lastWinFx = now;
-      if (theme.id === 'elves') fx.gifts(Math.random() * W, -20, 3, { dir: Math.PI / 2, spread: 1, speed: 300, size: 44 });
-      else fx.bones(Math.random() * W, -20, 4, { dir: Math.PI / 2, spread: 1, speed: 300, size: 36 });
+      CONFETTI[theme.id]();
       const id = pick(theme.poses).id;
       w.fx[id] = now; w.side = pick(['L', 'R']);
     }
@@ -333,103 +417,6 @@ function showMenu(msg) {
 }
 
 // --------------------------------------------------------- drawing --------
-const rnd = Math.random;
-const fog = Array.from({ length: 6 }, (_, i) => ({ x: rnd(), y: 0.6 + rnd() * 0.4, r: 0.25 + rnd() * 0.2, sp: 0.01 + rnd() * 0.02, ph: i }));
-const stars = Array.from({ length: 90 }, () => ({ x: rnd(), y: rnd() * 0.7, r: 0.5 + rnd() * 1.6, ph: rnd() * 7 }));
-const snow = Array.from({ length: 170 }, () => ({ x: rnd(), y: rnd(), r: 1 + rnd() * 3.2, sp: 0.03 + rnd() * 0.07, ph: rnd() * 7, big: rnd() < 0.08 }));
-const BULBS = ['#ff3b3b', '#ffd23f', '#3bc6ff', '#7dff6a', '#ff7af0'];
-
-function drawMoon(color, craters) {
-  const mx = W * 0.85, my = H * 0.16, mr = Math.min(W, H) * 0.07;
-  ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 60;
-  ctx.fillStyle = color; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  ctx.fillStyle = craters;
-  ctx.beginPath(); ctx.arc(mx - mr * 0.3, my - mr * 0.2, mr * 0.18, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(mx + mr * 0.25, my + mr * 0.3, mr * 0.12, 0, 7); ctx.fill();
-}
-
-function drawBackground(now) {
-  const elves = theme.id === 'elves';
-  const showVideo = game.mode !== 'menu' && game.source === 'camera' && !hideVideo && video.readyState >= 2;
-  const g = ctx.createLinearGradient(0, 0, 0, H);
-  if (elves) { g.addColorStop(0, '#0b1d44'); g.addColorStop(1, '#040a1a'); }
-  else { g.addColorStop(0, '#120526'); g.addColorStop(1, '#05020a'); }
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-
-  if (showVideo) {
-    const r = videoRect();
-    ctx.save();
-    ctx.translate(W, 0); ctx.scale(-1, 1);
-    ctx.drawImage(video, r.ox, r.oy, r.dw, r.dh);
-    ctx.restore();
-    ctx.fillStyle = elves ? 'rgba(4, 16, 48, 0.5)' : 'rgba(18, 4, 38, 0.6)';
-    ctx.fillRect(0, 0, W, H);
-  } else if (elves) {
-    ctx.fillStyle = '#fff';
-    for (const s of stars) { ctx.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(now * 1.5 + s.ph)); ctx.fillRect(s.x * W, s.y * H, s.r, s.r); }
-    ctx.globalAlpha = 1;
-    drawMoon('#f3f7ff', 'rgba(170,185,220,.4)');
-    // Snowy hills
-    ctx.fillStyle = '#dfeaf7';
-    ctx.beginPath(); ctx.moveTo(0, H);
-    for (let x = 0; x <= W; x += W / 40) ctx.lineTo(x, H * 0.86 + Math.sin(x / W * 7) * H * 0.025 + Math.sin(x / W * 17) * H * 0.01);
-    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
-  } else {
-    drawMoon('#fff3c4', 'rgba(200,180,120,.35)');
-  }
-
-  if (elves) {
-    // Falling snow over everything (video too)
-    ctx.fillStyle = '#fff';
-    for (const f of snow) {
-      const y = ((f.y + now * f.sp) % 1.05) * H - 10, x = (f.x + Math.sin(now * 0.8 + f.ph) * 0.01) * W;
-      if (f.big) drawFlake(ctx, x, y, f.r * 5, now * 0.5 + f.ph);
-      else { ctx.globalAlpha = 0.85; ctx.beginPath(); ctx.arc(x, y, f.r, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
-    }
-    // String of Christmas lights along the top
-    const sag = H * 0.035, n = Math.max(4, Math.round(W / 300)), seg = W / n;
-    ctx.strokeStyle = '#123d1c'; ctx.lineWidth = 3;
-    ctx.beginPath();
-    for (let i = 0; i < n; i++) { ctx.moveTo(i * seg, 4); ctx.quadraticCurveTo(i * seg + seg / 2, sag * 2 + 4, (i + 1) * seg, 4); }
-    ctx.stroke();
-    let k = 0;
-    for (let i = 0; i < n; i++) for (let j = 1; j < 6; j++) {
-      const t = j / 6, x = i * seg + seg * t, y = 4 + 2 * (1 - t) * t * sag * 2;
-      const on = (Math.floor(now * 2) + k) % 4 !== 0, c = BULBS[k % 5];
-      ctx.save();
-      if (on) { ctx.shadowColor = c; ctx.shadowBlur = 14; }
-      ctx.fillStyle = on ? c : '#333';
-      ctx.beginPath(); ctx.ellipse(x, y + 9, 5, 8, 0, 0, 7); ctx.fill();
-      ctx.restore();
-      k++;
-    }
-  } else {
-    for (const f of fog) {
-      const x = (((f.x + now * f.sp) % 1.4) - 0.2) * W, y = f.y * H, r = f.r * Math.max(W, H);
-      const fg = ctx.createRadialGradient(x, y, 0, x, y, r);
-      fg.addColorStop(0, 'rgba(150, 120, 200, 0.10)'); fg.addColorStop(1, 'rgba(150, 120, 200, 0)');
-      ctx.fillStyle = fg; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    }
-  }
-  ctx.drawImage(vignette(elves), 0, 0, W, H);
-}
-
-// The dark edges never change, so draw them once (small; it's a soft gradient) and reuse.
-const vig = document.createElement('canvas');
-let vigKey = '';
-function vignette(elves) {
-  const key = `${W}x${H}:${elves}`;
-  if (key !== vigKey) {
-    vigKey = key;
-    const k = 0.25, w = Math.ceil(W * k), h = Math.ceil(H * k), c = vig.getContext('2d');
-    vig.width = w; vig.height = h;
-    const v = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.35, w / 2, h / 2, Math.max(w, h) * 0.75);
-    v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, elves ? 'rgba(0,0,10,0.55)' : 'rgba(0,0,0,0.7)');
-    c.fillStyle = v; c.fillRect(0, 0, w, h);
-  }
-  return vig;
-}
-
 // Draw a character onto a scratch layer cropped to its bounding box, then
 // stamp it onto the screen over one cheap coloured glow. Blurring every bone
 // separately was the biggest cost at full screen.
@@ -446,8 +433,12 @@ function drawCharacter(p, now) {
   lctx.setTransform(1, 0, 0, 1, 0, 0);
   lctx.clearRect(0, 0, pw + 2, ph + 2);
   lctx.setTransform(dpr, 0, 0, dpr, -x0 * dpr, -y0 * dpr);
-  const opts = { color: p.color, now, fx: p.fx, side: p.side, label: p.label, palette: ELF_PALETTES[p.i], seed: p.i * 2 };
-  if (theme.id === 'elves') drawElf(lctx, P, opts); else drawSkeleton(lctx, P, opts);
+  const opts = { color: p.color, now, fx: p.fx, side: p.side, label: p.label, palette: ELF_PALETTES[p.i], index: p.i, seed: p.i * 2 };
+  // Booty shake: exaggerate the hip swing and draw the booty behind the character
+  const amt = shakeAmount(p.fx[theme.shakeId], now, FX_DURATION[theme.shakeId]);
+  const Pw = wiggle(P, amt, now);
+  drawBooty(lctx, Pw, amt, now, BOOTY_STYLE[theme.id](p.i));
+  RENDER[theme.id](lctx, Pw, opts);
   // Glow: a blurred, coloured silhouette made at quarter size and scaled up
   // behind the crisp drawing. (The shadow is cast from an image drawn far
   // off-canvas, so only the shadow lands.)
@@ -472,8 +463,7 @@ function frame(ts) {
     let sets = [];
     if (game.source === 'demo') {
       const target = game.mode === 'boneoff' && game.phase === 'round' ? game.target : null;
-      const ids = theme.poses.map(p => p.id);
-      sets = bots.map(b => b.landmarks(now, W, H, target, ids));
+      sets = bots.map(b => b.landmarks(now, W, H, target, theme.poses));
     } else if (landmarker && video.readyState >= 2) {
       if (video.currentTime !== lastVideoTime) {
         lastVideoTime = video.currentTime;
@@ -489,7 +479,8 @@ function frame(ts) {
   }
 
   fx.update(dt, H);
-  drawBackground(now);
+  const showVideo = game.mode !== 'menu' && game.source === 'camera' && !hideVideo && video.readyState >= 2;
+  drawBackground(ctx, W, H, now, theme.id, showVideo ? { el: video, rect: videoRect() } : null);
   if (game.mode !== 'menu') for (const p of players) if (p.L) drawCharacter(p, now);
   fx.draw(ctx);
   requestAnimationFrame(frame);

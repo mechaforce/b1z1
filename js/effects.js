@@ -1,12 +1,17 @@
 // Particles (flying bones, ghosts, music notes) and pop-up shout text.
 
 import { drawMiniBone, INK } from './skeleton.js';
+import { shamrock } from './toon.js';
+import { egg } from './bunny.js';
 
 const TAU = Math.PI * 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = arr => arr[Math.floor(Math.random() * arr.length)];
 const GIFT_COLORS = ['#d7263d', '#22a24a', '#2f6fdb', '#9b4dff', '#f4a300'];
 const RIBBONS = ['#ffd23f', '#fbfbf7', '#ff7af0'];
+const EGG_COLORS = ['#ff8fc7', '#8fd3ff', '#b5f28c', '#ffe680', '#c9a4ff'];
+const BEAN_COLORS = ['#ff4d6d', '#ffb703', '#8ac926', '#4cc9f0', '#b5179e', '#fb8500'];
+const BOUNCY = new Set(['bone', 'gift', 'cane', 'coin', 'clover', 'egg', 'bean', 'chick']);
 
 export class FX {
   constructor() { this.parts = []; this.texts = []; }
@@ -27,6 +32,21 @@ export class FX {
         rot: rand(0, TAU), vr: rand(-8, 8), size: size * rand(0.7, 1.2), age: 0, life: 2.6,
         color: pick(GIFT_COLORS), ribbon: pick(RIBBONS) });
     }
+  }
+
+  /** Generic bouncing things: type is 'coin', 'clover', 'egg', 'bean' or 'chick'. */
+  toss(type, x, y, n, { dir = -Math.PI / 2, spread = 2.2, speed = 900, size = 30 } = {}) {
+    for (let i = 0; i < n; i++) {
+      const a = dir + rand(-spread / 2, spread / 2), v = speed * rand(0.5, 1.1);
+      this.parts.push({ type, x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, rot: rand(0, TAU),
+        vr: type === 'chick' ? 0 : rand(-8, 8), size: size * rand(0.75, 1.2), age: 0, life: type === 'chick' ? 3 : 2.6,
+        color: pick(type === 'egg' ? EGG_COLORS : BEAN_COLORS), phase: rand(0, TAU) });
+    }
+  }
+
+  /** Comic-book starburst with a word in it, e.g. POW! */
+  comic(x, y, word, size = 90, color = '#ffe14d') {
+    this.parts.push({ type: 'comic', x, y, vx: 0, vy: 0, word, size, color, age: 0, life: 1.1, rot: rand(-0.3, 0.3), phase: 0 });
   }
 
   sparkles(x, y, n, color = '#ffd23f', speed = 500, size = 22) {
@@ -66,7 +86,8 @@ export class FX {
   update(dt, H) {
     for (const p of this.parts) {
       p.age += dt;
-      if (p.type === 'bone' || p.type === 'gift' || p.type === 'cane') {
+      if (p.type === 'comic') continue;
+      if (BOUNCY.has(p.type)) {
         p.vy += 1500 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.vr * dt;
         if (p.y > H - 10 && p.vy > 0) { p.y = H - 10; p.vy *= -0.45; p.vx *= 0.7; p.vr *= 0.6; }
       } else if (p.type === 'sparkle' || p.type === 'flake') {
@@ -95,6 +116,12 @@ export class FX {
       else if (p.type === 'cane') drawCane(ctx, p);
       else if (p.type === 'sparkle') drawSparkle(ctx, p);
       else if (p.type === 'flake') drawFlake(ctx, p.x, p.y, p.size, p.rot);
+      else if (p.type === 'coin') drawCoin(ctx, p);
+      else if (p.type === 'clover') shamrock(ctx, p.x, p.y, p.size * 0.55, p.rot, '#3fd16b', 2);
+      else if (p.type === 'egg') egg(ctx, p.x, p.y, p.size * 0.38, p.size * 0.5, p.color, 2.5, p.rot);
+      else if (p.type === 'bean') drawBean(ctx, p);
+      else if (p.type === 'chick') drawChick(ctx, p);
+      else if (p.type === 'comic') drawComic(ctx, p);
       else {
         ctx.font = `${p.size}px sans-serif`; ctx.textAlign = 'center';
         ctx.lineWidth = 4; ctx.strokeStyle = INK; ctx.strokeText(p.ch, p.x, p.y);
@@ -191,4 +218,44 @@ export function drawFlake(ctx, x, y, s, rot) {
   }
   ctx.stroke();
   ctx.restore();
+}
+
+function drawCoin(ctx, p) {
+  const s = p.size * 0.5, sx = Math.cos(p.age * 9 + p.phase);
+  ctx.translate(p.x, p.y); ctx.scale(Math.abs(sx) < 0.15 ? 0.15 : sx, 1);
+  ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fillStyle = '#ffd23f'; ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.beginPath(); ctx.arc(0, 0, s * 0.68, 0, TAU); ctx.strokeStyle = '#d99a00'; ctx.lineWidth = s * 0.12; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.7)'; ctx.beginPath(); ctx.arc(-s * 0.3, -s * 0.3, s * 0.15, 0, TAU); ctx.fill();
+}
+
+function drawBean(ctx, p) {
+  const s = p.size * 0.5;
+  ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+  ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.55, 0, 0, TAU); ctx.fillStyle = p.color; ctx.fill();
+  ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.beginPath(); ctx.ellipse(-s * 0.3, -s * 0.2, s * 0.3, s * 0.12, -0.3, 0, TAU); ctx.fill();
+}
+
+function drawChick(ctx, p) {
+  const s = p.size * 0.5, hop = Math.abs(Math.sin(p.age * 10)) * s * 0.2;
+  ctx.translate(p.x, p.y - hop);
+  ctx.beginPath(); ctx.arc(0, 0, s, 0, TAU); ctx.fillStyle = '#ffe14d'; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(s * 0.55, s * 0.1, s * 0.35, s * 0.2, Math.sin(p.age * 20) * 0.6, 0, TAU); ctx.fillStyle = '#ffd000'; ctx.fill(); ctx.stroke();
+  ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-s * 0.3, -s * 0.2, s * 0.12, 0, TAU); ctx.arc(s * 0.15, -s * 0.2, s * 0.12, 0, TAU); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-s * 0.15, s * 0.0); ctx.lineTo(0, -s * 0.05); ctx.lineTo(-s * 0.05, s * 0.18); ctx.closePath();
+  ctx.fillStyle = '#ff8c1a'; ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-s * 0.1, -s * 0.95); ctx.quadraticCurveTo(0, -s * 1.4, s * 0.15, -s * 0.95); ctx.strokeStyle = INK; ctx.stroke();
+}
+
+function drawComic(ctx, p) {
+  const k = p.age < 0.12 ? p.age / 0.12 * 1.2 : 1.2 - Math.min(0.2, (p.age - 0.12));
+  const r = p.size * k;
+  ctx.translate(p.x, p.y); ctx.rotate(p.rot);
+  ctx.beginPath();
+  for (let i = 0; i < 24; i++) { const a = i * TAU / 24, rr = i % 2 ? r * 0.62 : r; ctx.lineTo(Math.cos(a) * rr * 1.25, Math.sin(a) * rr); }
+  ctx.closePath(); ctx.fillStyle = p.color; ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke();
+  ctx.font = `${r * 0.6}px Creepster, Impact, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = r * 0.12; ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.strokeText(p.word, 0, 0);
+  ctx.fillStyle = '#ff3b3b'; ctx.fillText(p.word, 0, 0);
 }

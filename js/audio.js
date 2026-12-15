@@ -51,7 +51,7 @@ function osc({ type = 'sine', f = 440, to = null, t = 0, d = 0.2, v = 0.3, a = 0
   o.start(s); o.stop(s + d + 0.05);
 }
 
-function noise({ t = 0, d = 0.1, v = 0.3, f = 2000, q = 1, type = 'bandpass' }) {
+function noise({ t = 0, d = 0.1, v = 0.3, f = 2000, to = 0, q = 1, type = 'bandpass' }) {
   if (!ac) return;
   if (!noiseBuf) {
     noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
@@ -61,7 +61,9 @@ function noise({ t = 0, d = 0.1, v = 0.3, f = 2000, q = 1, type = 'bandpass' }) 
   const s = ac.currentTime + t;
   const src = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain();
   src.buffer = noiseBuf;
-  fl.type = type; fl.frequency.value = f; fl.Q.value = q;
+  fl.type = type; fl.Q.value = q;
+  fl.frequency.setValueAtTime(f, s);
+  if (to) fl.frequency.exponentialRampToValueAtTime(to, s + d);
   env(g, s, 0.005, d, v);
   src.connect(fl); fl.connect(g); g.connect(master);
   src.start(s, Math.random() * 0.5); src.stop(s + d + 0.05);
@@ -199,4 +201,106 @@ export function elfFanfare() {
   jingleTune(0);
   for (const f of [523, 659, 784]) osc({ type: 'triangle', f, t: 2.0, d: 1.4, v: 0.07, a: 0.05, lp: 2500 });
   sleighBells(2.0, 1.2, 0.07);
+}
+
+// --- Booty shake (every theme) ----------------------------------------------
+// A funky bass line + clap, with a theme-flavoured topping.
+export function booty(theme) {
+  const bass = [[82, 0], [82, 0.18], [98, 0.36], [110, 0.54], [82, 0.72], [123, 0.9], [110, 1.08]];
+  for (const [f, t] of bass) {
+    osc({ type: 'sawtooth', f, t, d: 0.16, v: 0.2, lp: 500 });
+    osc({ f: f / 2, t, d: 0.16, v: 0.2 });
+  }
+  for (const t of [0.18, 0.54, 0.9]) noise({ t, d: 0.08, v: 0.3, f: 1800, q: 0.7 });
+  osc({ f: 500, to: 1100, t: 0.05, d: 0.25, v: 0.12, vib: 30, vibRate: 12 });   // slide whistle "wheee"
+  osc({ f: 1100, to: 450, t: 0.32, d: 0.3, v: 0.12, vib: 30, vibRate: 12 });
+  if (theme === 'skeleton') crash(0.2);
+  else if (theme === 'elves') sleighBells(0, 1.2, 0.09);
+  else if (theme === 'hero') for (const f of [523, 659, 784]) osc({ type: 'sawtooth', f, t: 0.9, d: 0.35, v: 0.06, lp: 2400 });
+  else if (theme === 'easter') { boing(); }
+  else if (theme === 'paddy') [1175, 1319, 1480, 1319, 1175].forEach((f, i) => fiddle(f, 0.6 + i * 0.09, 0.12));
+}
+
+// --- Superhero ---------------------------------------------------------------
+function brass(f, t, d, v = 0.07) {
+  osc({ type: 'sawtooth', f, t, d, v, a: 0.03, lp: 2200 });
+  osc({ type: 'sawtooth', f: f * 1.005, t, d, v: v * 0.7, a: 0.03, lp: 2200 });
+}
+export function heroFanfare() {           // Power Pose
+  [[392, 0, 0.18], [523, 0.2, 0.18], [659, 0.4, 0.18], [784, 0.6, 0.9]].forEach(([f, t, d]) => brass(f, t, d));
+  for (const f of [523, 659, 784]) brass(f, 0.6, 0.9, 0.04);
+  noise({ t: 0.6, d: 0.5, v: 0.15, f: 6000, q: 0.5, type: 'highpass' });
+}
+export function whoosh() {                // Up, Up & Away
+  noise({ d: 1.0, v: 0.35, f: 300, to: 3000, q: 1.2 });
+  osc({ f: 200, to: 900, d: 0.9, v: 0.12 });
+}
+export function laser() {                 // Laser Eyes
+  for (let i = 0; i < 4; i++) {
+    osc({ type: 'square', f: 2400, to: 300, t: i * 0.14, d: 0.13, v: 0.08 });
+    osc({ type: 'sawtooth', f: 1800, to: 200, t: i * 0.14, d: 0.13, v: 0.06, lp: 4000 });
+  }
+}
+export function powerUp() {               // Mega Flex
+  [262, 330, 392, 523, 659, 784, 1047].forEach((f, i) => osc({ type: 'square', f, t: i * 0.06, d: 0.12, v: 0.08, lp: 3000 }));
+  osc({ f: 1047, t: 0.42, d: 0.6, v: 0.15, vib: 20, vibRate: 8 });
+}
+export function punch() {                 // Super Punch
+  osc({ f: 150, to: 40, d: 0.3, v: 0.5 });
+  noise({ d: 0.15, v: 0.5, f: 1200, q: 0.6, type: 'lowpass' });
+  noise({ t: 0.02, d: 0.25, v: 0.2, f: 3000, q: 0.8 });
+}
+
+// --- Easter ------------------------------------------------------------------
+export function crunch() {                // Carrot Crunch
+  for (let i = 0; i < 5; i++) noise({ t: i * 0.22 + Math.random() * 0.03, d: 0.08, v: 0.35, f: 2500 + Math.random() * 1500, q: 2 });
+}
+export function peep() {                  // Chicken Wings
+  for (let i = 0; i < 6; i++) {
+    const f = 2600 + Math.random() * 600;
+    osc({ f, to: f * 1.25, t: i * 0.16 + Math.random() * 0.05, d: 0.09, v: 0.12 });
+  }
+}
+export function eggCrack() {              // Giant Egg
+  for (let i = 0; i < 3; i++) noise({ t: 0.5 + i * 0.25, d: 0.06, v: 0.4, f: 3500, q: 3 });
+  noise({ t: 1.3, d: 0.25, v: 0.4, f: 2000, q: 1 });
+  [784, 988, 1175, 1568].forEach((f, i) => chime(f, 1.35 + i * 0.08, 0.5, 0.12));
+}
+export function popPop() {                // Egg Basket
+  for (let i = 0; i < 6; i++) osc({ f: 300, to: 900 + i * 80, t: i * 0.09, d: 0.08, v: 0.2 });
+  [1047, 1319, 1568].forEach((f, i) => chime(f, 0.6 + i * 0.08, 0.4, 0.1));
+}
+
+// --- St. Patrick's -----------------------------------------------------------
+function fiddle(f, t, d, v = 0.1) {
+  osc({ type: 'sawtooth', f, t, d, v, a: 0.02, lp: 3200, vib: f * 0.008, vibRate: 6 });
+  osc({ type: 'triangle', f: f * 2, t, d, v: v * 0.25, a: 0.02 });
+}
+export function jigTune() {               // Irish Jig: a short, original jig in D
+  const D = 587, E = 659, Fs = 740, G = 784, A = 880, B = 988, d2 = 1175, q = 0.12;
+  const tune = [A, Fs, D, A, Fs, D, B, G, E, B, G, E, A, Fs, D, E, Fs, G, A, d2, A, D];
+  tune.forEach((f, i) => fiddle(f, i * q, q * (i === tune.length - 1 ? 3 : 1.1)));
+  for (let i = 0; i < 8; i++) clack(i * q * 3, 1.4);
+}
+export function harp() {                  // Rainbow
+  [587, 659, 740, 880, 988, 1175, 1319, 1480, 1760, 1976].forEach((f, i) => {
+    osc({ type: 'triangle', f, t: i * 0.06, d: 1.0, v: 0.1 });
+    osc({ f: f * 2, t: i * 0.06, d: 0.4, v: 0.03 });
+  });
+}
+export function coinJingle() {            // Coin Toss
+  for (let i = 0; i < 14; i++) {
+    const t = Math.random() * 0.9, f = 2000 + Math.random() * 1800;
+    osc({ f, t, d: 0.18, v: 0.09 }); osc({ f: f * 1.5, t, d: 0.1, v: 0.04 });
+  }
+}
+export function luckySparkle() {          // Shamrock Shower
+  [1175, 1480, 1760, 2349].forEach((f, i) => chime(f, i * 0.07, 0.6, 0.12));
+  for (let i = 0; i < 6; i++) chime(1760 + Math.random() * 1200, 0.35 + i * 0.08, 0.3, 0.05);
+}
+export function hatPop() {                // Hat Tip
+  osc({ f: 300, to: 1400, d: 0.35, v: 0.2 });
+  noise({ d: 0.05, v: 0.3, f: 1500, q: 2 });
+  osc({ f: 1400, to: 500, t: 0.8, d: 0.4, v: 0.18 });
+  coinJingle();
 }
