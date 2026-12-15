@@ -16,7 +16,7 @@ cartoon booty pops out and shakes to a funky bass line.
 
 ## Play
 
-- **💀 Bone-Off** / **🎄 Elf-Off**: the game calls out a pose. The first skeleton to strike it scores. First to 5 wins.
+- **Battle mode** (Bone-Off, Elf-Off, Hero Duel, Hop-Off, Jig-Off): the game calls out a pose. The first player to strike it scores. First to 5 wins.
 - **🦴 Free Play**: no rules, just goof around.
 - **Watch Demo**: two robot players face off so you can see it without a camera.
 
