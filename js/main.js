@@ -3,7 +3,7 @@ import { drawSkeleton, anchors } from './skeleton.js';
 import { drawElf, ELF_PALETTES } from './elf.js';
 import { FX, drawFlake } from './effects.js';
 import * as sfx from './audio.js';
-import { DemoBot } from './demo.js';
+import { DemoBot, buildPose } from './demo.js';
 
 const MP_VERSION = '1.4.0';
 const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
@@ -44,8 +44,19 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
+// A little stick figure showing the pose, drawn from the same body shape the
+// demo players use (so it's exactly what the pose detector is looking for).
+function poseIcon(id) {
+  const P = buildPose(id);
+  const pt = i => `${P[i][0].toFixed(2)},${P[i][1].toFixed(2)}`;
+  const midPt = (a, b) => `${((P[a][0] + P[b][0]) / 2).toFixed(2)},${((P[a][1] + P[b][1]) / 2).toFixed(2)}`;
+  const lines = [[11, 13, 15], [12, 14, 16], [23, 25, 27, 31], [24, 26, 28, 32], [11, 12], [23, 24]]
+    .map(ch => `<polyline points="${ch.map(pt).join(' ')}"/>`).join('');
+  return `<svg class="fig" viewBox="-2 -2.75 4 4.8" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="0.16" stroke-linecap="round" stroke-linejoin="round">${lines}<polyline points="${midPt(11, 12)} ${midPt(23, 24)}"/></g><circle cx="${P[0][0]}" cy="${P[0][1] - 0.05}" r="0.3" fill="currentColor"/></svg>`;
+}
+
 function card(p) {
-  return `<div class="card" data-pose="${p.id}"><div class="emo">${p.emoji}</div><div class="nm">${p.name}</div><div class="ht">${p.hint}</div></div>`;
+  return `<div class="card" data-pose="${p.id}">${poseIcon(p.id)}<div class="txt"><div class="nm"><span class="emo">${p.emoji}</span> ${p.name}</div><div class="ht">${p.hint}</div></div></div>`;
 }
 
 function applyTheme(id) {

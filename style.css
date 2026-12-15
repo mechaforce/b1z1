@@ -63,17 +63,26 @@ button:hover { background: rgba(70, 30, 110, .9); border-color: var(--bone); tra
   background: rgba(10, 4, 20, .7); border: 2px solid rgba(244,238,219,.2);
   transition: transform .15s, border-color .15s, box-shadow .15s;
 }
-.card .emo { font-size: 30px; line-height: 1.1; }
-.card .nm { font-family: Creepster, Impact, sans-serif; font-size: 17px; letter-spacing: 1px; }
-.card .ht { font-size: 11px; opacity: .7; line-height: 1.2; }
+.card .fig { display: block; width: 46px; height: 55px; margin: 0 auto 2px; color: var(--bone); }
+.card .emo { font-family: system-ui, sans-serif; }
+.card .nm { font-family: Creepster, Impact, sans-serif; font-size: 17px; letter-spacing: 1px; line-height: 1.15; }
+.card .ht { font-size: 11px; opacity: .8; line-height: 1.25; }
 .card.target { border-color: #ffd166; box-shadow: 0 0 22px rgba(255, 209, 102, .6); transform: translateY(-6px) scale(1.06); }
 .card.f1 { border-color: var(--p1); box-shadow: 0 0 26px var(--p1); transform: translateY(-10px) scale(1.12); }
 .card.f2 { border-color: var(--p2); box-shadow: 0 0 26px var(--p2); transform: translateY(-10px) scale(1.12); }
 
-#legend .card { width: auto; padding: 0.5vmin 1.4vmin; display: flex; align-items: center; gap: 0.8vmin; background: rgba(10,4,20,.55); }
-#legend .card .emo { font-size: clamp(18px, 3vmin, 52px); }
+/* In-game pose cards: stick figure on the left, name + how-to on the right */
+#legend .card {
+  width: clamp(150px, 18vw, 400px); padding: 0.8vmin 1.2vmin; display: flex; align-items: center; gap: 1vmin;
+  text-align: left; background: rgba(10,4,20,.62);
+}
+#legend .card .fig { width: clamp(30px, 6vmin, 110px); height: clamp(36px, 7.5vmin, 130px); margin: 0; flex: none; }
+#legend .card.target, #legend .card.f1, #legend .card.f2 { transform: translateY(-1vmin) scale(1.04); }
 #legend .card .nm { font-size: clamp(14px, 2.3vmin, 40px); }
-#legend .card .ht { display: none; }
+#legend .card .ht { font-size: clamp(11px, 1.6vmin, 28px); }
+#legend .card.target .fig { color: #ffd166; }
+#legend .card.f1 .fig { color: var(--p1); }
+#legend .card.f2 .fig { color: var(--p2); }
 #controls { position: fixed; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; transition: opacity .5s; }
 #controls button { font-size: clamp(12px, 1.6vmin, 22px); padding: 6px 10px; text-align: left; }
 
@@ -114,6 +123,8 @@ kbd { font-family: inherit; font-size: 12px; border: 1px solid rgba(244,238,219,
 .keys { font-size: 14px; opacity: .8; }
 #status { margin-top: 14px; min-height: 24px; color: #ffd166; font-weight: 700; }
 @media (max-width: 760px) {
-  .card { width: 64px; } .card .ht, .card .nm { display: none; }
+  #poseList .card { width: 30%; }
+  #legend { width: 98vw; } #legend .card { width: auto; flex: 1; flex-direction: column; text-align: center; padding: 4px; }
+  #legend .card .ht, #legend .card .nm { display: none; }
   .score .num { font-size: 48px; } #banner .name { font-size: 32px; }
 }
